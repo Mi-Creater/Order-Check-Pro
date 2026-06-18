@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Warehouse Order Verifier Pro</title>
+    <style>
+        :root { 
+            --primary: #0f172a; --accent: #2563eb; --danger: #dc2626; 
+            --success: #16a34a; --light: #f1f5f9; --border: #cbd5e1;
+        }
+        
+        * { box-sizing: border-box; font-family: 'Segoe UI', sans-serif; }
+        body { margin: 0; background: #f8fafc; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+
+        /* FIXED DASHBOARD HEADER */
+        header { 
+            background: white; border-bottom: 2px solid var(--border); 
+            padding: 10px 25px; position: sticky; top: 0; z-index: 1000; flex-shrink: 0;
+        }
+
+        .header-main { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+
+        .stats-container { display: flex; gap: 10px; }
+        .stat-card { 
+            background: var(--light); border: 1px solid var(--border); 
+            padding: 5px 15px; border-radius: 4px; text-align: center; min-width: 110px;
+        }
+        .stat-card small { font-size: 10px; color: #64748b; font-weight: bold; display: block; }
+        .stat-card b { font-size: 16px; color: var(--primary); }
+
+        .nav-tabs { display: flex; gap: 4px; }
+        .tab-btn { 
+            padding: 10px 20px; cursor: pointer; border: 1px solid var(--border); 
+            background: #e2e8f0; border-radius: 6px 6px 0 0; font-size: 13px; font-weight: 600; color: #475569;
+        }
+        .tab-btn.active { background: var(--primary); color: white; border-color: var(--primary); }
+
+        /* SCROLLABLE MAIN CONTENT */
+        main { flex: 1; overflow-y: auto; padding: 20px 25px; }
+
+        .content-section { display: none; }
+        .content-section.active { display: block; }
+
+        .controls-row { display: flex; gap: 8px; margin-bottom: 15px; align-items: center; flex-wrap: wrap; }
+        .input-field { 
+            padding: 6px 12px; border: 1px solid var(--border); border-radius: 4px; 
+            font-size: 13px; outline: none; min-width: 200px;
+        }
+        .input-field:focus { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.1); }
+        
+        table { width: 100%; border-collapse: collapse; background: white; font-size: 13px; border-radius: 4px; overflow: hidden; }
+        th { background: #f8fafc; padding: 12px; border: 1px solid var(--border); text-align: left; position: sticky; top: 0; z-index: 10; }
+        td { padding: 10px; border: 1px solid var(--border); }
+
+        .btn { 
+            padding: 6px 12px; font-size: 11px; font-weight: 600; border-radius: 4px; 
+            cursor: pointer; border: none; transition: 0.2s;
+        }
+        .btn-blue { background: var(--accent); color: white; }
+        .btn-red { background: var(--danger); color: white; }
+        .btn-green { background: var(--success); color: white; }
+        .btn-edit { background: #f59e0b; color: white; }
+
+        .trash-block { border: 1px solid var(--border); border-radius: 6px; margin-bottom: 20px; background: white; overflow: hidden; }
+        .trash-head { background: #f1f5f9; padding: 10px 15px; display: flex; justify-content: space-between; align-items: center; font-size: 12px; border-bottom: 1px solid var(--border); }
+
+        /* ----- NEW: last scanned panel (step2) ----- */
+        .scan-panel-wrapper {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: 16px;
+            align-items: stretch;
+        }
+        .scan-input-area {
+            flex: 3;
+            min-width: 260px;
+        }
+        .last-scanned-panel {
+            flex: 2;
+            min-width: 220px;
+            background: white;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 8px 14px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            font-size: 13px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+        }
+        .last-scanned-panel .ls-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 2px 0;
+            border-bottom: 1px dashed #e9edf2;
+        }
+        .last-scanned-panel .ls-row:last-child { border-bottom: none; }
+        .last-scanned-panel .ls-label { font-weight: 600; color: #334155; }
+        .last-scanned-panel .ls-value { color: #0f172a; font-weight: 500; }
+        .ls-editable-qty {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 4px;
+        }
+        .ls-editable-qty input {
+            width: 70px;
+            padding: 4px 6px;
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            font-size: 13px;
+        }
+        .ls-editable-qty button {
+            padding: 2px 10px;
+            font-size: 11px;
+        }
+
+        /* box number & filter */
+        .scan-extra-controls {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px 16px;
+            margin-top: 6px;
+            margin-bottom: 12px;
+        }
+        .box-number-group {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            background: #f1f5f9;
+            padding: 4px 12px 4px 16px;
+            border-radius: 20px;
+            border: 1px solid var(--border);
+        }
+        .box-number-group label { font-weight: 600; font-size: 13px; color: #1e293b; }
+        .box-number-group input {
+            width: 110px;
+            padding: 4px 8px;
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            font-size: 13px;
+        }
+        .box-number-group button {
+            padding: 4px 10px;
+            font-size: 11px;
+            border-radius: 12px;
+            background: var(--accent);
+            color: white;
+            border: none;
+            cursor: pointer;
+            font-weight: 600;
+        }
+        .filter-group {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            background: white;
+            padding: 4px 12px 4px 12px;
+            border-radius: 20px;
+            border: 1px solid var(--border);
+        }
+        .filter-group select, .filter-group input {
+            padding: 4px 6px;
+            border: 1px solid #d1d9e6;
+            border-radius: 4px;
+            font-size: 12px;
+        }
+        .filter-group button {
+            padding: 4px 12px;
+            font-size: 12px;
+        }
+
+        @media print { 
+            .no-print { display: none !important; } 
+            header { position: static; }
+            main { overflow: visible; padding: 0; } 
+            table { border: 1px solid #000; }
+        }
+    </style>
+</head>
+<body>
+
+<header class="no-print">
+    <div class="header-main">
+        <h3 style="margin:0; font-size: 18px; letter-spacing: -0.5px;">WAREHOUSE VERIFIER <span style="color:var(--accent)">PRO</span></h3>
+        <div class="stats-container">
+            <div class="stat-card"><small>TOTAL SKU</small><b id="st-tsku">0</b></div>
+            <div class="stat-card"><small>TOTAL QTY</small><b id="st-tqty">0</b></div>
+            <div class="stat-card"><small>SCANNED SKU</small><b id="st-ssku">0</b></div>
+            <div class="stat-card"><small>SCANNED QTY</small><b id="st-sqty">0</b></div>
+        </div>
+    </div>
+    <div class="nav-tabs">
+        <button id="btn-import" class="tab-btn active" onclick="switchTab('import')">STEP 1: IMPORT</button>
+        <button id="btn-scan" class="tab-btn" onclick="switchTab('scan')">STEP 2: SCANNING</button>
+        <button id="btn-trash" class="tab-btn" onclick="switchTab('trash')">STEP 3: TRASH</button>
+    </div>
+</header>
+
+<main>
+    <div id="import" class="content-section active no-print">
+        <div class="controls-row">
+            <input type="text" id="orderNo" class="input-field" placeholder="Enter Order Number (e.g. PO-101)">
+        </div>
+        <textarea id="pasteArea" style="width:100%; height:150px; border:1px solid var(--border); border-radius:4px; padding:15px; font-size: 13px;" placeholder="Paste Excel Data here... (Columns: SKU, Barcode, Quantity)"></textarea>
+        <div class="controls-row" style="margin-top:10px;">
+            <button class="btn btn-blue" onclick="importData()">Import Order</button>
+            <button class="btn btn-red" onclick="clearDataPrompt()">Clear All Data</button>
+        </div>
+    </div>
+
+    <div id="scan" class="content-section">
+        <div class="no-print">
+            <!-- SCANNING AREA + LAST SCANNED PANEL (SIDE BY SIDE) -->
+            <div class="scan-panel-wrapper">
+                <div class="scan-input-area">
+                    <input type="text" id="barcodeInput" style="width:100%; padding:15px; border:2px solid var(--accent); border-radius:6px; font-size: 16px;" placeholder="Scan Barcode or SKU..." onkeypress="handleScan(event)">
+                </div>
+                <div class="last-scanned-panel" id="lastScannedPanel">
+                    <div class="ls-row"><span class="ls-label">Barcode</span><span class="ls-value" id="lsBarcode">—</span></div>
+                    <div class="ls-row"><span class="ls-label">SKU</span><span class="ls-value" id="lsSku">—</span></div>
+                    <div class="ls-row"><span class="ls-label">Order Qty</span><span class="ls-value" id="lsOrderQty">—</span></div>
+                    <div class="ls-row"><span class="ls-label">Scanned Qty</span><span class="ls-value" id="lsScannedQty">—</span></div>
+                    <div class="ls-row"><span class="ls-label">Current Time</span><span class="ls-value" id="lsCurrentTime">—</span></div>
+                    <div class="ls-editable-qty">
+                        <span style="font-weight:600; font-size:13px;">Qty:</span>
+                        <input type="number" id="lsEditableQty" value="0" min="0">
+                        <button class="btn btn-blue" onclick="applyEditableQty()">Apply</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- BOX NUMBER + FILTER CONTROLS -->
+            <div class="scan-extra-controls">
+                <div class="box-number-group">
+                    <label>📦 Box</label>
+                    <input type="text" id="boxNumberInput" placeholder="Box No. 1" value="Box No. 1">
+                    <button onclick="closeCurrentBox()">Close Box</button>
+                </div>
+                <div class="filter-group">
+                    <span style="font-weight:600;font-size:13px;">🔍 Filter</span>
+                    <select id="filterType">
+                        <option value="all">All</option>
+                        <option value="short">Short Qty</option>
+                        <option value="correct">Correct Qty</option>
+                        <option value="box">Box Number</option>
+                    </select>
+                    <input type="text" id="filterValue" placeholder="value..." style="width:100px;">
+                    <button class="btn btn-blue" onclick="applyFilter()">Apply</button>
+                    <button class="btn btn-edit" onclick="resetFilter()" style="background:#94a3b8;color:white;">Reset</button>
+                </div>
+                <div style="margin-left:auto; display:flex; gap:5px;">
+                    <button class="btn btn-blue" onclick="copyForExcel()">Copy for Excel</button>
+                    <button class="btn btn-green" onclick="window.print()">Print A4 Report</button>
+                    <button class="btn btn-red" onclick="clearDataPrompt()">Clear Data</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- SCAN TABLE (with Box column & packing history) -->
+        <table id="scanTable">
+            <thead>
+                <tr>
+                    <th>Order ID</th>
+                    <th>SKU</th>
+                    <th>Barcode</th>
+                    <th>Order Qty</th>
+                    <th>Scanned</th>
+                    <th>Balance</th>
+                    <th>Box / Packing</th>
+                    <th class="no-print">Action</th>
+                </tr>
+            </thead>
+            <tbody id="scanBody"></tbody>
+        </table>
+    </div>
+
+    <div id="trash" class="content-section no-print">
+        <div class="controls-row">
+            <input type="text" id="trashSearch" class="input-field" placeholder="Search Trash (Press Enter)..." onkeypress="handleSearch(event, 'trashList')">
+            <button class="btn btn-red" onclick="deletePermanentChecked()">Delete Permanently</button>
+        </div>
+        <div id="trashList"></div>
+    </div>
+</main>
+
+<audio id="beep" src="https://actions.google.com/sounds/v1/alarms/beep_short.ogg"></audio>
+
+<script>
+    // data model: each item has 'packing' array [{box, qty}]
+    let inventory = JSON.parse(localStorage.getItem('wh_inv_v3')) || [];
+    let trash = JSON.parse(localStorage.getItem('wh_trash_v3')) || [];
+
+    let lastScannedItemIdx = null;
+    let currentBox = 'Box No. 1';
+    let closedBoxes = new Set(); // keep track of closed boxes to prevent reassign
+
+    // --- on load: migrate old data if needed ---
+    function migrateData() {
+        let changed = false;
+        inventory = inventory.map(it => {
+            if (!it.packing) {
+                it.packing = [];
+                // if old 'box' field exists, migrate
+                if (it.box) {
+                    it.packing.push({ box: it.box, qty: it.scanned || 0 });
+                    changed = true;
+                }
+                // if no box but scanned >0, put in default box
+                if (it.packing.length === 0 && it.scanned > 0) {
+                    it.packing.push({ box: 'Box No. 1', qty: it.scanned });
+                    changed = true;
+                }
+                // ensure box field removed
+                delete it.box;
+            }
+            return it;
+        });
+        if (changed) saveAndRefresh();
+    }
+    migrateData();
+
+    // --- helper: get total scanned across all boxes ---
+    function getTotalScanned(item) {
+        if (!item.packing) return 0;
+        return item.packing.reduce((sum, p) => sum + p.qty, 0);
+    }
+
+    // --- helper: get packing history string ---
+    function getPackingDisplay(item) {
+        if (!item.packing || item.packing.length === 0) return '';
+        return item.packing.map(p => `${p.box}:${p.qty}`).join(' | ');
+    }
+
+    // --- close current box ---
+    function closeCurrentBox() {
+        const boxVal = document.getElementById('boxNumberInput').value.trim() || 'Box No. 1';
+        // check if any item has pending scans in this box (packing with this box)
+        let hasScans = inventory.some(it => it.packing && it.packing.some(p => p.box === boxVal && p.qty > 0));
+        if (!hasScans) {
+            alert(`No items scanned in ${boxVal}.`);
+            return;
+        }
+        if (confirm(`Are you sure you want to close "${boxVal}"?`)) {
+            // mark box as closed (so new scans won't go there)
+            closedBoxes.add(boxVal);
+            // create new box number with increment
+            let newBox = generateNextBox(boxVal);
+            document.getElementById('boxNumberInput').value = newBox;
+            currentBox = newBox;
+            saveAndRefresh();
+            alert(`Box closed. New box: ${newBox}`);
+        }
+    }
+
+    function generateNextBox(current) {
+        const match = current.match(/Box No\.\s*(\d+)/i);
+        if (match) {
+            const num = parseInt(match[1]) + 1;
+            return `Box No. ${num}`;
+        }
+        return 'Box No. 1';
+    }
+
+    // --- handle scan ---
+    function handleScan(e) {
+        if(e.key === 'Enter') {
+            const val = e.target.value.trim();
+            if(!val) return;
+            const item = inventory.find(i => i.bar === val || i.sku === val);
+            
+            if(item) {
+                const idx = inventory.indexOf(item);
+                lastScannedItemIdx = idx;
+                // get current box
+                let boxVal = document.getElementById('boxNumberInput').value.trim() || 'Box No. 1';
+                // if this box is closed, force new box
+                if (closedBoxes.has(boxVal)) {
+                    boxVal = generateNextBox(boxVal);
+                    document.getElementById('boxNumberInput').value = boxVal;
+                }
+                currentBox = boxVal;
+
+                // check if we already have packing for this box
+                let packEntry = item.packing.find(p => p.box === boxVal);
+                if (!packEntry) {
+                    packEntry = { box: boxVal, qty: 0 };
+                    item.packing.push(packEntry);
+                }
+
+                // check limit against target (total scanned across all boxes)
+                const totalScanned = getTotalScanned(item);
+                if(totalScanned < item.target) {
+                    packEntry.qty += 1;
+                } else {
+                    playAlarm();
+                    alert("ALARM: Quantity Limit Exceeded!");
+                }
+
+                updateLastScannedPanel();
+            } else {
+                playAlarm();
+                alert("ERROR: Item Not Found in Order!");
+                lastScannedItemIdx = null;
+                updateLastScannedPanel();
+            }
+            e.target.value = "";
+            saveAndRefresh();
+        }
+    }
+
+    // --- last scanned panel ---
+    function updateLastScannedPanel() {
+        if(lastScannedItemIdx !== null && inventory[lastScannedItemIdx]) {
+            const it = inventory[lastScannedItemIdx];
+            document.getElementById('lsBarcode').innerText = it.bar || '—';
+            document.getElementById('lsSku').innerText = it.sku || '—';
+            document.getElementById('lsOrderQty').innerText = it.target;
+            document.getElementById('lsScannedQty').innerText = getTotalScanned(it);
+            document.getElementById('lsCurrentTime').innerText = new Date().toLocaleTimeString();
+            document.getElementById('lsEditableQty').value = getTotalScanned(it);
+        } else {
+            document.getElementById('lsBarcode').innerText = '—';
+            document.getElementById('lsSku').innerText = '—';
+            document.getElementById('lsOrderQty').innerText = '—';
+            document.getElementById('lsScannedQty').innerText = '—';
+            document.getElementById('lsCurrentTime').innerText = '—';
+            document.getElementById('lsEditableQty').value = 0;
+        }
+    }
+
+    function applyEditableQty() {
+        if(lastScannedItemIdx === null || !inventory[lastScannedItemIdx]) {
+            alert("No scanned item to update.");
+            return;
+        }
+        const newTotal = parseInt(document.getElementById('lsEditableQty').value);
+        if(isNaN(newTotal) || newTotal < 0) {
+            alert("Enter a valid quantity.");
+            return;
+        }
+        const item = inventory[lastScannedItemIdx];
+        if(newTotal > item.target) {
+            alert("Cannot exceed order quantity.");
+            return;
+        }
+        // adjust packing: distribute qty among boxes, keep existing boxes, adjust last box
+        const totalNow = getTotalScanned(item);
+        if (newTotal === totalNow) return;
+        if (newTotal > totalNow) {
+            // add to current box
+            let boxVal = document.getElementById('boxNumberInput').value.trim() || 'Box No. 1';
+            let pack = item.packing.find(p => p.box === boxVal);
+            if (!pack) {
+                pack = { box: boxVal, qty: 0 };
+                item.packing.push(pack);
+            }
+            pack.qty += (newTotal - totalNow);
+        } else {
+            // reduce from last box
+            let diff = totalNow - newTotal;
+            let sorted = [...item.packing].sort((a,b) => a.box.localeCompare(b.box));
+            for (let i = sorted.length - 1; i >= 0 && diff > 0; i--) {
+                let p = sorted[i];
+                let take = Math.min(p.qty, diff);
+                p.qty -= take;
+                diff -= take;
+                if (p.qty === 0) {
+                    item.packing = item.packing.filter(pk => pk.box !== p.box);
+                }
+            }
+        }
+        saveAndRefresh();
+        updateLastScannedPanel();
+    }
+
+    // --- filter ---
+    let filterActive = false;
+    let filterType = 'all';
+    let filterValue = '';
+
+    function applyFilter() {
+        filterType = document.getElementById('filterType').value;
+        filterValue = document.getElementById('filterValue').value.trim().toLowerCase();
+        filterActive = true;
+        renderScanTable();
+    }
+
+    function resetFilter() {
+        filterActive = false;
+        filterType = 'all';
+        filterValue = '';
+        document.getElementById('filterType').value = 'all';
+        document.getElementById('filterValue').value = '';
+        renderScanTable();
+    }
+
+    function renderScanTable() {
+        const body = document.getElementById('scanBody');
+        body.innerHTML = "";
+        let tsku=0, tqty=0, ssku=0, sqty=0;
+
+        let data = [...inventory];
+        if(filterActive) {
+            if(filterType === 'short') {
+                data = data.filter(it => getTotalScanned(it) < it.target);
+            } else if(filterType === 'correct') {
+                data = data.filter(it => getTotalScanned(it) === it.target);
+            } else if(filterType === 'box') {
+                if(filterValue) {
+                    data = data.filter(it => it.packing && it.packing.some(p => p.box.toLowerCase().includes(filterValue)));
+                } else {
+                    data = data.filter(it => it.packing && it.packing.length > 0);
+                }
+            }
+        }
+
+        data.forEach((item, idx) => {
+            const realIdx = inventory.indexOf(item);
+            const totalScanned = getTotalScanned(item);
+            const balance = item.target - totalScanned;
+            tsku++; 
+            tqty += item.target;
+            if(totalScanned > 0) { ssku++; sqty += totalScanned; }
+
+            body.innerHTML += `
+                <tr>
+                    <td>${item.id}</td>
+                    <td>${item.sku}</td>
+                    <td>${item.bar}</td>
+                    <td>${item.target}</td>
+                    <td>${totalScanned}</td>
+                    <td style="color:${balance > 0 ? 'red' : 'green'}"><b>${balance}</b></td>
+                    <td>${getPackingDisplay(item)}</td>
+                    <td class="no-print"><button class="btn btn-edit" onclick="editQty(${realIdx})">Edit</button></td>
+                </tr>`;
+        });
+
+        document.getElementById('st-tsku').innerText = tsku;
+        document.getElementById('st-tqty').innerText = tqty;
+        document.getElementById('st-ssku').innerText = ssku;
+        document.getElementById('st-sqty').innerText = sqty;
+    }
+
+    // --- edit quantity (adjust packing) ---
+    function editQty(idx) {
+        const item = inventory[idx];
+        const totalNow = getTotalScanned(item);
+        const n = prompt(`Adjust total scanned quantity (current: ${totalNow}):`, totalNow);
+        if(n !== null) {
+            const newTotal = parseInt(n) || 0;
+            if(newTotal > item.target) {
+                alert("Cannot exceed order quantity.");
+                return;
+            }
+            // simple: reset packing to a single box with newTotal (keep first box or use current)
+            let boxVal = document.getElementById('boxNumberInput').value.trim() || 'Box No. 1';
+            if (newTotal === 0) {
+                item.packing = [];
+            } else {
+                // keep existing boxes? better to redistribute: keep first box if exists
+                if (item.packing.length > 0) {
+                    let firstBox = item.packing[0].box;
+                    item.packing = [{ box: firstBox, qty: newTotal }];
+                } else {
+                    item.packing = [{ box: boxVal, qty: newTotal }];
+                }
+            }
+            if(lastScannedItemIdx === idx) updateLastScannedPanel();
+            saveAndRefresh();
+        }
+    }
+
+    // --- clear data ---
+    function clearDataPrompt() {
+        if(confirm("Are you sure? All data will move to Trash.")) {
+            const note = prompt("Enter a comment (Required):");
+            if(note) {
+                if(inventory.length > 0) {
+                    trash.unshift({ 
+                        date: new Date().toLocaleString(), 
+                        note: note, 
+                        items: inventory.map(it => ({...it, packing: it.packing ? [...it.packing] : []})) 
+                    });
+                }
+                inventory = [];
+                lastScannedItemIdx = null;
+                closedBoxes = new Set();
+                saveAndRefresh();
+                updateLastScannedPanel();
+            }
+        }
+    }
+
+    // --- trash functions ---
+    function renderTrash() {
+        const list = document.getElementById('trashList');
+        list.innerHTML = "";
+        trash.forEach((group, gIdx) => {
+            const orderID = group.items[0]?.id || "Batch";
+            list.innerHTML += `
+                <div class="trash-block">
+                    <div class="trash-head">
+                        <span><b>ORDER:</b> ${orderID} | <b>DATE:</b> ${group.date} | <b>NOTE:</b> ${group.note}</span>
+                        <div>
+                            <button class="btn btn-blue" onclick="restoreGroup(${gIdx})">Restore Order</button>
+                            <button class="btn btn-red" onclick="deleteGroup(${gIdx})">Delete Group</button>
+                        </div>
+                    </div>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th width="40"><input type="checkbox" onclick="toggleSelectAll(${gIdx}, this)"></th>
+                                <th>Order ID</th><th>SKU</th><th>Barcode</th><th>Target Qty</th><th>Packing</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${group.items.map((it, iIdx) => `
+                                <tr>
+                                    <td><input type="checkbox" class="t-check-${gIdx}" data-i="${iIdx}"></td>
+                                    <td>${it.id}</td><td>${it.sku}</td><td>${it.bar}</td><td>${it.target}</td>
+                                    <td>${it.packing ? it.packing.map(p => `${p.box}:${p.qty}`).join(' | ') : ''}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                </div>`;
+        });
+    }
+
+    function toggleSelectAll(gIdx, master) {
+        document.querySelectorAll(`.t-check-${gIdx}`).forEach(c => c.checked = master.checked);
+    }
+
+    function restoreGroup(idx) {
+        inventory = [...inventory, ...trash[idx].items];
+        trash.splice(idx, 1);
+        saveAndRefresh();
+        switchTab('scan');
+    }
+
+    function deleteGroup(idx) {
+        if(confirm("Permanently delete this group?")) {
+            trash.splice(idx, 1);
+            saveAndRefresh();
+        }
+    }
+
+    function deletePermanentChecked() {
+        if(!confirm("Delete selected items from all groups permanently?")) return;
+        trash.forEach((group, gIdx) => {
+            const checks = document.querySelectorAll(`.t-check-${gIdx}`);
+            group.items = group.items.filter((_, iIdx) => !checks[iIdx]?.checked);
+        });
+        trash = trash.filter(g => g.items.length > 0);
+        saveAndRefresh();
+    }
+
+    function handleSearch(e, containerId) {
+        if(e.key === 'Enter') {
+            const q = e.target.value.toLowerCase();
+            const rows = document.querySelectorAll(`#${containerId} tr`);
+            rows.forEach(r => {
+                if(r.closest('thead')) return;
+                r.style.display = r.innerText.toLowerCase().includes(q) ? '' : 'none';
+            });
+        }
+    }
+
+    function copyForExcel() {
+        let text = "Order ID\tSKU\tBarcode\tTarget\tScanned\tBalance\tPacking\n";
+        inventory.forEach(i => {
+            const total = getTotalScanned(i);
+            text += `${i.id}\t${i.sku}\t${i.bar}\t${i.target}\t${total}\t${i.target-total}\t${getPackingDisplay(i)}\n`;
+        });
+        navigator.clipboard.writeText(text).then(() => alert("Copied to clipboard!"));
+    }
+
+    function playAlarm() {
+        const audio = document.getElementById('beep');
+        audio.currentTime = 0;
+        audio.play();
+    }
+
+    function saveAndRefresh() {
+        localStorage.setItem('wh_inv_v3', JSON.stringify(inventory));
+        localStorage.setItem('wh_trash_v3', JSON.stringify(trash));
+        refresh();
+    }
+
+    function refresh() {
+        renderScanTable();
+        renderTrash();
+        updateLastScannedPanel();
+    }
+
+    function switchTab(tabId) {
+        document.querySelectorAll('.content-section').forEach(s => s.classList.remove('active'));
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        
+        document.getElementById(tabId).classList.add('active');
+        document.getElementById('btn-' + tabId).classList.add('active');
+        
+        if(tabId === 'scan') {
+            setTimeout(() => document.getElementById('barcodeInput').focus(), 50);
+            updateLastScannedPanel();
+        }
+        refresh();
+    }
+
+    function importData() {
+        const text = document.getElementById('pasteArea').value.trim();
+        const ord = document.getElementById('orderNo').value || 'ORD-' + Date.now().toString().slice(-4);
+        if(!text) return alert("Please paste data first!");
+        
+        const rows = text.split('\n');
+        rows.forEach(line => {
+            const cols = line.split('\t');
+            if(cols.length >= 2) {
+                inventory.push({
+                    id: ord, 
+                    sku: cols[0].trim(), 
+                    bar: cols[1].trim(), 
+                    target: parseInt(cols[2]) || 0, 
+                    packing: []
+                });
+            }
+        });
+        document.getElementById('pasteArea').value = "";
+        saveAndRefresh();
+        alert("Data Imported Successfully!");
+    }
+
+    // initialize currentBox
+    currentBox = document.getElementById('boxNumberInput').value.trim() || 'Box No. 1';
+    refresh();
+</script>
+</body>
+</html>
